@@ -1,10 +1,17 @@
 import cors from "cors";
 import express from "express";
+import { authRoutes } from "./routes/auth.js";
 
-export function createApp() {
+export function createApp({ store, authRateLimit } = {}) {
   const app = express();
+
   app.use(cors({ origin: process.env.CLIENT_URL || "http://localhost:5173" }));
   app.use(express.json({ limit: "1mb" }));
+  app.use((req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    next();
+  });
 
   app.get("/health", (req, res) => {
     res.json({ status: "ok" });
@@ -14,8 +21,34 @@ export function createApp() {
     res.json({ message: "E-Commerce Platform API" });
   });
 
+  app.use("/api/auth", authRoutes(store, { authRateLimit }));
+
+  // Unknown paths still answer JSON, so the client never gets an HTML
+  // error page it can't show.
   app.use((req, res) => {
     res.status(404).json({ message: "Not found" });
+  });
+
+  app.use((err, req, res, next) => {
+    if (err.type === "entity.parse.failed") {
+      return res.status(400).json({
+        message: "That request wasn't valid, please try again",
+      });
+    }
+    if (err.type === "entity.too.large") {
+      return res.status(413).json({ message: "That request was too large" });
+    }
+    // A duplicate email can still slip past the check above if two
+    // registrations land at the same moment.
+    if (err.code === 11000) {
+      return res
+        .status(409)
+        .json({ message: "An account with this email already exists" });
+    }
+    console.error(err);
+    return res
+      .status(500)
+      .json({ message: "Something went wrong, please try again" });
   });
 
   return app;
