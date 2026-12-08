@@ -1,8 +1,10 @@
 import cors from "cors";
 import express from "express";
 import { authRoutes } from "./routes/auth.js";
+import { productRoutes } from "./routes/products.js";
+import { createMemoryProductStore } from "./store/products.js";
 
-export function createApp({ store, authRateLimit } = {}) {
+export function createApp({ store, productStore, authRateLimit } = {}) {
   const app = express();
 
   app.use(cors({ origin: process.env.CLIENT_URL || "http://localhost:5173" }));
@@ -22,6 +24,10 @@ export function createApp({ store, authRateLimit } = {}) {
   });
 
   app.use("/api/auth", authRoutes(store, { authRateLimit }));
+  app.use(
+    "/api/products",
+    productRoutes(productStore || createMemoryProductStore())
+  );
 
   // Unknown paths still answer JSON, so the client never gets an HTML
   // error page it can't show.
@@ -41,9 +47,13 @@ export function createApp({ store, authRateLimit } = {}) {
     // A duplicate email can still slip past the check above if two
     // registrations land at the same moment.
     if (err.code === 11000) {
-      return res
-        .status(409)
-        .json({ message: "An account with this email already exists" });
+      const field = Object.keys(err.keyPattern || {})[0];
+      return res.status(409).json({
+        message:
+          field === "slug"
+            ? "A product with this slug already exists"
+            : "An account with this email already exists",
+      });
     }
     console.error(err);
     return res
