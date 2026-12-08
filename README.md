@@ -38,7 +38,16 @@ npm install
 npm run dev
 ```
 
-The client runs on http://localhost:5173 and talks to the API on http://localhost:5000. Without a `MONGODB_URI` the server keeps data in memory, which resets on restart — handy for a quick look, not for real use.
+The client runs on http://localhost:5173 and talks to the API on http://localhost:5000. Without a `MONGODB_URI` the server keeps data in memory (with the starter catalog loaded), which resets on restart — handy for a quick look, not for real use.
+
+With MongoDB connected, seed the demo accounts and starter catalog once:
+
+```bash
+cd server
+npm run seed
+```
+
+The seed is safe to re-run: existing accounts and products are left untouched.
 
 ## Environment variables
 
