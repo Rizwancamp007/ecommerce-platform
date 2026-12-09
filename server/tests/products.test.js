@@ -4,6 +4,7 @@ import { createApp } from "../src/app.js";
 import { starterCatalog } from "../src/data/catalog.js";
 import { hashPassword } from "../src/services/auth.js";
 import { slugify, validateProduct } from "../src/services/products.js";
+import { seedCatalog } from "../src/services/seedCatalog.js";
 import { createMemoryProductStore } from "../src/store/products.js";
 import { createMemoryStore } from "../src/store/users.js";
 
@@ -260,5 +261,36 @@ describe("product catalog", () => {
     assert.equal(slugify("  Noir Oud! 100ml "), "noir-oud-100ml");
     assert.ok(validateProduct({ name: "Ok Name", category: "Bags", price: "12.50" }).data);
     assert.ok(validateProduct({}, { partial: true }).error);
+  });
+
+  test("every starter product has a photo for the storefront", () => {
+    for (const product of starterCatalog) {
+      assert.match(product.imageUrl, /^https:\/\//, product.slug);
+    }
+    assert.equal(
+      new Set(starterCatalog.map((p) => p.imageUrl)).size,
+      starterCatalog.length
+    );
+  });
+
+  test("seed fills missing photos but never overwrites admin edits", async () => {
+    const older = starterCatalog.map((p) => ({ ...p, imageUrl: "" }));
+    older[0] = { ...older[0], imageUrl: "https://example.com/custom.jpg" };
+    const store = createMemoryProductStore(older.slice(0, 11));
+
+    const first = await seedCatalog(store);
+    assert.equal(first.created, 1);
+    assert.equal(first.photosFilled, 10);
+    assert.equal(
+      (await store.findBySlug(older[0].slug)).imageUrl,
+      "https://example.com/custom.jpg"
+    );
+    assert.match(
+      (await store.findBySlug(older[1].slug)).imageUrl,
+      /^https:\/\//
+    );
+
+    const second = await seedCatalog(store);
+    assert.deepEqual(second, { created: 0, photosFilled: 0 });
   });
 });
