@@ -13,7 +13,8 @@ A full-stack MERN e-commerce platform with Stripe payment integration, an admin 
 ## Features
 
 - Register and login with customer/admin role guards
-- Product catalog with search, category filters, sorting, and pagination
+- Storefront with featured picks, category browsing, and product pages
+- Product catalog with search, category and price filters, sorting, and pagination
 - Cart with quantities, checked against live stock and prices on the server
 - Checkout through Stripe, with orders confirmed by a signed webhook
 - Order history and status tracking for customers
@@ -47,7 +48,7 @@ cd server
 npm run seed
 ```
 
-The seed is safe to re-run: existing accounts and products are left untouched.
+The seed is safe to re-run: existing accounts and products are left untouched, except that products without a photo get the starter photo filled in.
 
 ## Environment variables
 
