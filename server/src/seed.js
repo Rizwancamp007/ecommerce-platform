@@ -2,8 +2,8 @@ import dotenv from "dotenv";
 import mongoose from "mongoose";
 import { Product } from "./models/Product.js";
 import { User } from "./models/User.js";
-import { starterCatalog } from "./data/catalog.js";
 import { hashPassword } from "./services/auth.js";
+import { seedCatalog } from "./services/seedCatalog.js";
 import { createMongooseProductStore } from "./store/products.js";
 import { createMongooseStore } from "./store/users.js";
 
@@ -32,22 +32,6 @@ async function seedUser(store, { name, email, password, role }) {
   console.log(`Created ${role} account: ${cleanEmail}`);
 }
 
-// Inserts any starter products that are missing, by slug. Existing
-// products are left alone so admin edits survive a re-seed.
-async function seedCatalog(productStore) {
-  let created = 0;
-  for (const item of starterCatalog) {
-    if (await productStore.findBySlug(item.slug)) continue;
-    await productStore.create(item);
-    created += 1;
-  }
-  console.log(
-    created
-      ? `Seeded ${created} starter products`
-      : "Starter catalog already present"
-  );
-}
-
 async function main() {
   if (!process.env.MONGODB_URI) {
     console.error("MONGODB_URI is not set, cannot seed");
@@ -67,7 +51,15 @@ async function main() {
     password: process.env.DEMO_CUSTOMER_PASSWORD,
     role: "customer",
   });
-  await seedCatalog(createMongooseProductStore(Product));
+  const { created, photosFilled } = await seedCatalog(
+    createMongooseProductStore(Product)
+  );
+  console.log(
+    created
+      ? `Seeded ${created} starter products`
+      : "Starter catalog already present"
+  );
+  if (photosFilled) console.log(`Filled in ${photosFilled} product photos`);
   await mongoose.disconnect();
 }
 

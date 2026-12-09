@@ -1,7 +1,8 @@
 // Starter catalog for a fresh store. The seed script inserts these by
 // slug and skips any that already exist, so editing a product in the
 // admin never gets overwritten by re-running the seed.
-// Prices are in cents, same as the database.
+// Prices are in cents, same as the database. Photos are demo images
+// (Unsplash); a real store swaps in its own product photos in the admin.
 export const starterCatalog = [
   {
     name: "Noir Oud Eau de Parfum 100ml",
@@ -14,7 +15,7 @@ export const starterCatalog = [
     stock: 24,
     featured: true,
     tags: ["perfume", "oud", "gift"],
-    imageUrl: "",
+    imageUrl: "https://images.unsplash.com/photo-1588405748880-12d1d2a59f75?w=900&q=80&auto=format&fit=crop",
     isActive: true,
   },
   {
@@ -28,7 +29,7 @@ export const starterCatalog = [
     stock: 40,
     featured: false,
     tags: ["perfume", "citrus", "gift"],
-    imageUrl: "",
+    imageUrl: "https://images.unsplash.com/photo-1619994403073-2cec844b8e63?w=900&q=80&auto=format&fit=crop",
     isActive: true,
   },
   {
@@ -42,7 +43,7 @@ export const starterCatalog = [
     stock: 8,
     featured: false,
     tags: ["attar", "musk", "gift"],
-    imageUrl: "",
+    imageUrl: "https://images.unsplash.com/photo-1615634260167-c8cdede054de?w=900&q=80&auto=format&fit=crop",
     isActive: true,
   },
   {
@@ -56,7 +57,7 @@ export const starterCatalog = [
     stock: 15,
     featured: true,
     tags: ["watch", "chronograph", "gift"],
-    imageUrl: "",
+    imageUrl: "https://images.unsplash.com/photo-1524805444758-089113d48a6d?w=900&q=80&auto=format&fit=crop",
     isActive: true,
   },
   {
@@ -70,7 +71,7 @@ export const starterCatalog = [
     stock: 20,
     featured: false,
     tags: ["watch", "leather", "classic"],
-    imageUrl: "",
+    imageUrl: "https://images.unsplash.com/photo-1522312346375-d1a52e2b99b3?w=900&q=80&auto=format&fit=crop",
     isActive: true,
   },
   {
@@ -84,7 +85,7 @@ export const starterCatalog = [
     stock: 0,
     featured: false,
     tags: ["watch", "sport", "digital"],
-    imageUrl: "",
+    imageUrl: "https://images.unsplash.com/photo-1508685096489-7aacd43bd3b1?w=900&q=80&auto=format&fit=crop",
     isActive: true,
   },
   {
@@ -98,7 +99,7 @@ export const starterCatalog = [
     stock: 18,
     featured: true,
     tags: ["tote", "bag", "leather"],
-    imageUrl: "",
+    imageUrl: "https://images.unsplash.com/photo-1590874103328-eac38a683ce7?w=900&q=80&auto=format&fit=crop",
     isActive: true,
   },
   {
@@ -112,7 +113,7 @@ export const starterCatalog = [
     stock: 32,
     featured: false,
     tags: ["crossbody", "sling", "bag"],
-    imageUrl: "",
+    imageUrl: "https://images.unsplash.com/photo-1566150905458-1bf1fc113f0d?w=900&q=80&auto=format&fit=crop",
     isActive: true,
   },
   {
@@ -126,7 +127,7 @@ export const starterCatalog = [
     stock: 12,
     featured: false,
     tags: ["duffel", "travel", "canvas"],
-    imageUrl: "",
+    imageUrl: "https://images.unsplash.com/photo-1547949003-9792a18a2601?w=900&q=80&auto=format&fit=crop",
     isActive: true,
   },
   {
@@ -140,7 +141,7 @@ export const starterCatalog = [
     stock: 45,
     featured: true,
     tags: ["hoodie", "cotton"],
-    imageUrl: "",
+    imageUrl: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=900&q=80&auto=format&fit=crop",
     isActive: true,
   },
   {
@@ -154,7 +155,7 @@ export const starterCatalog = [
     stock: 38,
     featured: false,
     tags: ["shirt", "linen"],
-    imageUrl: "",
+    imageUrl: "https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?w=900&q=80&auto=format&fit=crop",
     isActive: true,
   },
   {
@@ -168,7 +169,7 @@ export const starterCatalog = [
     stock: 16,
     featured: false,
     tags: ["denim", "jacket"],
-    imageUrl: "",
+    imageUrl: "https://images.unsplash.com/photo-1551537482-f2075a1d41f2?w=900&q=80&auto=format&fit=crop",
     isActive: true,
   },
 ];
