@@ -1,15 +1,22 @@
 import { useEffect, useState } from "react";
 import { api, getToken, setToken } from "./api.js";
+import { cartCount, onCartChange, readCart } from "./cart.js";
 import Account from "./components/Account.jsx";
+import Cart from "./components/Cart.jsx";
+import Checkout, { OrderConfirmation } from "./components/Checkout.jsx";
 import ProductDetail from "./components/ProductDetail.jsx";
 import Storefront from "./components/Storefront.jsx";
 
 // Hash routes keep deep links working on any static host:
-// #/ shop, #/product/<slug> detail, #/account sign in.
+// #/ shop, #/product/<slug> detail, #/cart, #/checkout, #/order/<id>, #/account sign in.
 function parseRoute() {
   const hash = window.location.hash.replace(/^#/, "") || "/";
   const product = hash.match(/^\/product\/([^/]+)$/);
   if (product) return { name: "product", slug: decodeURIComponent(product[1]) };
+  const order = hash.match(/^\/order\/([^/]+)$/);
+  if (order) return { name: "order", id: decodeURIComponent(order[1]) };
+  if (hash === "/cart") return { name: "cart" };
+  if (hash === "/checkout") return { name: "checkout" };
   if (hash === "/account") return { name: "account" };
   return { name: "shop" };
 }
@@ -18,12 +25,18 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [checking, setChecking] = useState(Boolean(getToken()));
   const [route, setRoute] = useState(parseRoute);
+  const [inCart, setInCart] = useState(() => cartCount());
 
   useEffect(() => {
     const onHashChange = () => setRoute(parseRoute());
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
+
+  useEffect(
+    () => onCartChange(() => setInCart(cartCount(readCart()))),
+    []
+  );
 
   // Restore the session on refresh instead of asking for login again.
   useEffect(() => {
@@ -50,6 +63,12 @@ export default function App() {
             Shop
           </a>
           <a
+            href="#/cart"
+            aria-current={route.name === "cart" ? "page" : undefined}
+          >
+            Cart{inCart > 0 && <span className="cart-count">{inCart}</span>}
+          </a>
+          <a
             href="#/account"
             aria-current={route.name === "account" ? "page" : undefined}
           >
@@ -67,6 +86,12 @@ export default function App() {
       <main className="main">
         {route.name === "product" ? (
           <ProductDetail slug={route.slug} />
+        ) : route.name === "cart" ? (
+          <Cart />
+        ) : route.name === "checkout" ? (
+          <Checkout user={user} />
+        ) : route.name === "order" ? (
+          <OrderConfirmation id={route.id} />
         ) : route.name === "account" ? (
           <Account
             user={user}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import { addToCart } from "../cart.js";
 import { discountPercent, formatPrice } from "../format.js";
 import ProductCard, { ProductImage, StockNote } from "./ProductCard.jsx";
 
@@ -162,18 +163,21 @@ export default function ProductDetail({ slug }) {
             <button
               className="btn btn-primary btn-inline"
               disabled={!product.inStock}
-              onClick={() =>
+              onClick={() => {
+                addToCart(product, quantity);
                 setNotice(
-                  "Cart and checkout are being finished — this product will be ready to order shortly."
-                )
-              }
+                  `Added ${quantity} to your cart.`
+                );
+              }}
             >
               {product.inStock ? "Add to cart" : "Out of stock"}
             </button>
           </div>
           {notice && (
             <p className="notice" role="status">
-              {notice}
+              {notice}{" "}
+              <a href="#/cart">View cart</a> or{" "}
+              <a href="#/checkout">go to checkout</a>.
             </p>
           )}
           <ul className="perks detail-perks">
