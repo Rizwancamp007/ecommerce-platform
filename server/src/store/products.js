@@ -67,6 +67,22 @@ export function createMemoryProductStore(initial = []) {
     async remove(id) {
       return byId.delete(String(id));
     },
+    // Takes stock only when enough is left, so two checkouts racing
+    // for the last item cannot both succeed.
+    async decrementStock(id, quantity) {
+      const product = byId.get(String(id));
+      if (!product || product.stock < quantity) return false;
+      product.stock -= quantity;
+      product.updatedAt = new Date().toISOString();
+      return true;
+    },
+    async restoreStock(id, quantity) {
+      const product = byId.get(String(id));
+      if (!product) return false;
+      product.stock += quantity;
+      product.updatedAt = new Date().toISOString();
+      return true;
+    },
   };
 }
 
@@ -100,6 +116,24 @@ export function createMongooseProductStore(Product) {
       if (!validId(id)) return false;
       const deleted = await Product.findByIdAndDelete(id).lean();
       return Boolean(deleted);
+    },
+    async decrementStock(id, quantity) {
+      if (!validId(id)) return false;
+      const updated = await Product.findOneAndUpdate(
+        { _id: id, stock: { $gte: quantity } },
+        { $inc: { stock: -quantity } },
+        { new: true }
+      ).lean();
+      return Boolean(updated);
+    },
+    async restoreStock(id, quantity) {
+      if (!validId(id)) return false;
+      const updated = await Product.findByIdAndUpdate(
+        id,
+        { $inc: { stock: quantity } },
+        { new: true }
+      ).lean();
+      return Boolean(updated);
     },
   };
 }

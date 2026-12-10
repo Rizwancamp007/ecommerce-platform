@@ -1,10 +1,12 @@
 import cors from "cors";
 import express from "express";
 import { authRoutes } from "./routes/auth.js";
+import { orderRoutes } from "./routes/orders.js";
 import { productRoutes } from "./routes/products.js";
+import { createMemoryOrderStore } from "./store/orders.js";
 import { createMemoryProductStore } from "./store/products.js";
 
-export function createApp({ store, productStore, authRateLimit } = {}) {
+export function createApp({ store, productStore, orderStore, authRateLimit, checkoutRateLimit } = {}) {
   const app = express();
 
   app.use(cors({ origin: process.env.CLIENT_URL || "http://localhost:5173" }));
@@ -24,9 +26,13 @@ export function createApp({ store, productStore, authRateLimit } = {}) {
   });
 
   app.use("/api/auth", authRoutes(store, { authRateLimit }));
+  const products = productStore || createMemoryProductStore();
+  app.use("/api/products", productRoutes(products));
   app.use(
-    "/api/products",
-    productRoutes(productStore || createMemoryProductStore())
+    "/api/orders",
+    orderRoutes(orderStore || createMemoryOrderStore(), products, {
+      checkoutRateLimit,
+    })
   );
 
   // Unknown paths still answer JSON, so the client never gets an HTML

@@ -1,0 +1,124 @@
+import { randomBytes } from "node:crypto";
+import { Router } from "express";
+import { asyncHandler } from "../middleware/asyncHandler.js";
+import { requireAuth } from "../middleware/auth.js";
+import { rateLimit } from "../middleware/rateLimit.js";
+import {
+  priceOrder,
+  validateOrderItems,
+  validateShipping,
+} from "../services/orders.js";
+import { publicOrder } from "../store/orders.js";
+
+function newOrderNumber() {
+  const stamp = new Date().toISOString().slice(0, 10).replaceAll("-", "");
+  return `SH-${stamp}-${randomBytes(3).toString("hex").toUpperCase()}`;
+}
+
+export function orderRoutes(orderStore, productStore, { checkoutRateLimit } = {}) {
+  const router = Router();
+  const checkoutLimit =
+    checkoutRateLimit || rateLimit({ windowMs: 15 * 60 * 1000, max: 20 });
+
+  router.post(
+    "/",
+    requireAuth,
+    checkoutLimit,
+    asyncHandler(async (req, res) => {
+      const paymentMethod = String(req.body?.paymentMethod || "stripe");
+      if (paymentMethod !== "stripe") {
+        return res
+          .status(400)
+          .json({ message: "That payment method is not available yet" });
+      }
+      const clientRequestId = String(req.body?.clientRequestId || "").slice(0, 80);
+      const existing = await orderStore.findByClientRequest(
+        req.user.id,
+        clientRequestId
+      );
+      if (existing) {
+        return res.json({ order: publicOrder(existing), duplicate: true });
+      }
+
+      const { lines, error: itemsError } = validateOrderItems(req.body?.items);
+      if (itemsError) return res.status(400).json({ message: itemsError });
+      const { shipping, error: shippingError } = validateShipping(
+        req.body?.shipping
+      );
+      if (shippingError) return res.status(400).json({ message: shippingError });
+
+      const productsById = new Map();
+      for (const line of lines) {
+        const product = await productStore.findById(line.productId);
+        if (product) productsById.set(line.productId, product);
+      }
+      const priced = priceOrder(lines, productsById);
+      if (priced.error) return res.status(409).json({ message: priced.error });
+
+      // Reserve the stock line by line. If a later line loses a race,
+      // put the earlier lines back so nothing is held for no order.
+      const reserved = [];
+      for (const item of priced.items) {
+        const ok = await productStore.decrementStock(item.productId, item.quantity);
+        if (!ok) {
+          for (const held of reserved) {
+            await productStore.restoreStock(held.productId, held.quantity);
+          }
+          return res.status(409).json({
+            message: `Only a few left of ${item.name}, please review your cart`,
+          });
+        }
+        reserved.push(item);
+      }
+
+      let order;
+      try {
+        order = await orderStore.create({
+          orderNumber: newOrderNumber(),
+          userId: req.user.id,
+          items: priced.items,
+          shipping,
+          subtotalCents: priced.subtotalCents,
+          shippingCents: priced.shippingCents,
+          totalCents: priced.totalCents,
+          currency: "usd",
+          paymentMethod,
+          paymentStatus: "unpaid",
+          status: "pending_payment",
+          stripeSessionId: "",
+          clientRequestId,
+        });
+      } catch (err) {
+        for (const held of reserved) {
+          await productStore.restoreStock(held.productId, held.quantity);
+        }
+        throw err;
+      }
+      return res.status(201).json({ order: publicOrder(order) });
+    })
+  );
+
+  router.get(
+    "/",
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const orders = await orderStore.listByUser(req.user.id);
+      return res.json({ orders: orders.map(publicOrder) });
+    })
+  );
+
+  router.get(
+    "/:id",
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const order = await orderStore.findById(req.params.id);
+      // Someone else's order reads as not found, not as forbidden.
+      if (!order || (order.userId !== req.user.id && req.user.role !== "admin")) {
+        return res.status(404).json({ message: "Order not found" });
+      }
+      return res.json({ order: publicOrder(order) });
+    })
+  );
+
+  return router;
+}
