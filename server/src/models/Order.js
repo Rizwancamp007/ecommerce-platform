@@ -53,7 +53,9 @@ const orderSchema = new mongoose.Schema(
       default: "pending_payment",
       index: true,
     },
-    stripeSessionId: { type: String, default: "" },
+    stripeSessionId: { type: String, default: "", index: true },
+    stripePaymentIntentId: { type: String, default: "" },
+    paidAt: { type: Date, default: null },
     // Set by the client so a double submit returns the same order
     // instead of creating two.
     clientRequestId: { type: String, default: "", maxlength: 80 },

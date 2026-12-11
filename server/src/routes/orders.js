@@ -15,7 +15,7 @@ function newOrderNumber() {
   return `SH-${stamp}-${randomBytes(3).toString("hex").toUpperCase()}`;
 }
 
-export function orderRoutes(orderStore, productStore, { checkoutRateLimit } = {}) {
+export function orderRoutes(orderStore, productStore, { checkoutRateLimit, payments } = {}) {
   const router = Router();
   const checkoutLimit =
     checkoutRateLimit || rateLimit({ windowMs: 15 * 60 * 1000, max: 20 });
@@ -86,6 +86,8 @@ export function orderRoutes(orderStore, productStore, { checkoutRateLimit } = {}
           paymentStatus: "unpaid",
           status: "pending_payment",
           stripeSessionId: "",
+          stripePaymentIntentId: "",
+          paidAt: null,
           clientRequestId,
         });
       } catch (err) {
@@ -95,6 +97,71 @@ export function orderRoutes(orderStore, productStore, { checkoutRateLimit } = {}
         throw err;
       }
       return res.status(201).json({ order: publicOrder(order) });
+    })
+  );
+
+  // Opens the Stripe payment page for a saved, unpaid order. The
+  // order is only marked paid later, by the signed webhook.
+  router.post(
+    "/:id/checkout-session",
+    requireAuth,
+    checkoutLimit,
+    asyncHandler(async (req, res) => {
+      const order = await orderStore.findById(req.params.id);
+      if (!order || order.userId !== req.user.id) {
+        return res.status(404).json({ message: "Order not found" });
+      }
+      if (order.paymentStatus === "paid") {
+        return res.status(409).json({ message: "This order is already paid" });
+      }
+      if (order.status === "cancelled") {
+        return res
+          .status(409)
+          .json({ message: "This order was cancelled, please place a new one" });
+      }
+      if (!payments?.checkoutConfigured) {
+        return res.status(503).json({
+          message:
+            "Card payment is not set up yet, so nothing was charged. Your order is saved and awaiting payment.",
+        });
+      }
+
+      // Reuse the open session from an earlier attempt instead of
+      // stacking up payment pages for the same order.
+      if (order.stripeSessionId) {
+        try {
+          const existing = await payments.retrieveCheckoutSession(
+            order.stripeSessionId
+          );
+          if (existing.status === "open" && existing.url) {
+            return res.json({ url: existing.url, sessionId: existing.id });
+          }
+          if (existing.status === "complete") {
+            return res.status(409).json({
+              message:
+                "Payment for this order is already being confirmed, please check the order in a moment",
+            });
+          }
+        } catch {
+          // A stale session id should not block a fresh payment page.
+        }
+      }
+
+      let session;
+      try {
+        session = await payments.createCheckoutSession(order);
+      } catch (err) {
+        console.error("Stripe checkout session failed:", err.message);
+        return res.status(502).json({
+          message: "Could not start payment just now, please try again",
+        });
+      }
+      await orderStore.update(String(order.id ?? order._id), {
+        stripeSessionId: session.id,
+        paymentStatus: "unpaid",
+        status: "pending_payment",
+      });
+      return res.json({ url: session.url, sessionId: session.id });
     })
   );
 

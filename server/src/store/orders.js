@@ -28,6 +28,7 @@ export function publicOrder(order) {
     paymentMethod: order.paymentMethod || "stripe",
     paymentStatus: order.paymentStatus || "unpaid",
     status: order.status || "pending_payment",
+    paidAt: order.paidAt || null,
     createdAt: order.createdAt || null,
     updatedAt: order.updatedAt || null,
   };
@@ -51,6 +52,12 @@ export function createMemoryOrderStore() {
         if (order.userId === userId && order.clientRequestId === clientRequestId) {
           return order;
         }
+      }
+      return null;
+    },
+    async findByStripeSessionId(sessionId) {
+      for (const order of byId.values()) {
+        if (order.stripeSessionId === sessionId) return order;
       }
       return null;
     },
@@ -87,6 +94,9 @@ export function createMongooseOrderStore(Order) {
     async findByClientRequest(userId, clientRequestId) {
       if (!clientRequestId) return null;
       return (await Order.findOne({ userId, clientRequestId }).lean()) || null;
+    },
+    async findByStripeSessionId(sessionId) {
+      return (await Order.findOne({ stripeSessionId: sessionId }).lean()) || null;
     },
     async listByUser(userId) {
       return Order.find({ userId }).sort({ createdAt: -1 }).lean();

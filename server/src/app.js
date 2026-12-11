@@ -2,14 +2,42 @@ import cors from "cors";
 import express from "express";
 import { authRoutes } from "./routes/auth.js";
 import { orderRoutes } from "./routes/orders.js";
+import { paymentRoutes } from "./routes/payments.js";
 import { productRoutes } from "./routes/products.js";
+import { createPaymentService } from "./services/payments.js";
 import { createMemoryOrderStore } from "./store/orders.js";
 import { createMemoryProductStore } from "./store/products.js";
 
-export function createApp({ store, productStore, orderStore, authRateLimit, checkoutRateLimit } = {}) {
+export function createApp({
+  store,
+  productStore,
+  orderStore,
+  authRateLimit,
+  checkoutRateLimit,
+  payments,
+  stripeClient,
+  stripeSecretKey,
+  stripeWebhookSecret,
+  clientUrl,
+} = {}) {
   const app = express();
 
-  app.use(cors({ origin: process.env.CLIENT_URL || "http://localhost:5173" }));
+  app.use(cors({ origin: clientUrl || process.env.CLIENT_URL || "http://localhost:5173" }));
+
+  const orders = orderStore || createMemoryOrderStore();
+  const products = productStore || createMemoryProductStore();
+  const paymentService =
+    payments ||
+    createPaymentService({
+      stripeClient,
+      secretKey: stripeSecretKey,
+      webhookSecret: stripeWebhookSecret,
+      clientUrl,
+    });
+  // Mounted before the JSON parser: the webhook signature is checked
+  // against the raw request body Stripe sent.
+  app.use("/api/payments", paymentRoutes(orders, products, paymentService));
+
   app.use(express.json({ limit: "1mb" }));
   app.use((req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -26,12 +54,12 @@ export function createApp({ store, productStore, orderStore, authRateLimit, chec
   });
 
   app.use("/api/auth", authRoutes(store, { authRateLimit }));
-  const products = productStore || createMemoryProductStore();
   app.use("/api/products", productRoutes(products));
   app.use(
     "/api/orders",
-    orderRoutes(orderStore || createMemoryOrderStore(), products, {
+    orderRoutes(orders, products, {
       checkoutRateLimit,
+      payments: paymentService,
     })
   );
 
