@@ -56,6 +56,23 @@ Server (`server/.env`): `PORT`, `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL`, `STRI
 
 Client (`client/.env`): `VITE_API_URL`.
 
+## Payments
+
+Checkout saves the order first, then sends the customer to Stripe's
+hosted payment page. The order is marked paid only when Stripe calls
+`POST /api/payments/webhook` with a valid signature and the paid
+amount matches the saved total, never from the browser redirect
+alone. Subscribe the webhook endpoint to
+`checkout.session.completed` and `checkout.session.expired` (an
+expired unpaid session cancels the order and returns its stock).
+
+Without `STRIPE_SECRET_KEY` the store still runs and orders can be
+saved, but starting payment answers that card payment is not set up
+yet and nothing is charged. Use Stripe test keys while developing;
+for local webhook testing, forward events to
+`http://localhost:5000/api/payments/webhook` and put the signing
+secret it prints in `STRIPE_WEBHOOK_SECRET`.
+
 ## Tests
 
 ```bash

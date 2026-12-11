@@ -991,6 +991,10 @@ form input:focus {
   margin: 20px 0;
 }
 
+.order-confirmation .btn {
+  margin: 4px 8px 4px 0;
+}
+
 @media (max-width: 820px) {
   .checkout-layout {
     grid-template-columns: 1fr;
