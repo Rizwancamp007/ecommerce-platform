@@ -1,5 +1,6 @@
 import cors from "cors";
 import express from "express";
+import { adminRoutes } from "./routes/admin.js";
 import { authRoutes } from "./routes/auth.js";
 import { orderRoutes } from "./routes/orders.js";
 import { paymentRoutes } from "./routes/payments.js";
@@ -62,6 +63,7 @@ export function createApp({
       payments: paymentService,
     })
   );
+  app.use("/api/admin", adminRoutes(orders, products));
 
   // Unknown paths still answer JSON, so the client never gets an HTML
   // error page it can't show.

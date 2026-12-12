@@ -88,6 +88,10 @@ export function orderRoutes(orderStore, productStore, { checkoutRateLimit, payme
           stripeSessionId: "",
           stripePaymentIntentId: "",
           paidAt: null,
+          shippedAt: null,
+          deliveredAt: null,
+          cancelledAt: null,
+          stockRestored: false,
           clientRequestId,
         });
       } catch (err) {
@@ -156,11 +160,18 @@ export function orderRoutes(orderStore, productStore, { checkoutRateLimit, payme
           message: "Could not start payment just now, please try again",
         });
       }
-      await orderStore.update(String(order.id ?? order._id), {
-        stripeSessionId: session.id,
-        paymentStatus: "unpaid",
-        status: "pending_payment",
-      });
+      // Only an order still awaiting payment gets the new session, so
+      // a cancel that landed while Stripe was answering is not undone.
+      const saved = await orderStore.updateIfStatus(
+        String(order.id ?? order._id),
+        ["pending_payment"],
+        { stripeSessionId: session.id, paymentStatus: "unpaid" }
+      );
+      if (!saved) {
+        return res.status(409).json({
+          message: "This order was cancelled, please place a new one",
+        });
+      }
       return res.json({ url: session.url, sessionId: session.id });
     })
   );

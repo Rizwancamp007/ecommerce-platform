@@ -1,3 +1,5 @@
+import { statusPatch } from "./orderStatus.js";
+
 // Checkout rules. The client only sends product ids and quantities;
 // names, prices, and totals always come from the catalog on the server.
 export const MAX_LINE_QUANTITY = 10;
@@ -110,4 +112,28 @@ export function priceOrder(lines, productsById) {
     shippingCents,
     totalCents: subtotalCents + shippingCents,
   };
+}
+
+// Cancels an order that has not shipped and gives its reserved stock
+// back exactly once. The status change is claimed first, so a repeat
+// cancel or a late payment expiry finds the order already cancelled
+// and returns nothing. Returns the cancelled order, or null when the
+// order could not be cancelled from its current state.
+export async function cancelOrder(orderStore, productStore, order, extra = {}) {
+  const id = String(order.id ?? order._id);
+  // Read before claiming: the memory store hands back the same object,
+  // so after the claim this flag already reads as restored.
+  const alreadyRestored = Boolean(order.stockRestored);
+  const claimed = await orderStore.updateIfStatus(
+    id,
+    ["pending_payment", "confirmed"],
+    { ...statusPatch("cancelled"), stockRestored: true, ...extra }
+  );
+  if (!claimed) return null;
+  if (!alreadyRestored) {
+    for (const item of order.items) {
+      await productStore.restoreStock(item.productId, item.quantity);
+    }
+  }
+  return claimed;
 }

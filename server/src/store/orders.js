@@ -29,6 +29,9 @@ export function publicOrder(order) {
     paymentStatus: order.paymentStatus || "unpaid",
     status: order.status || "pending_payment",
     paidAt: order.paidAt || null,
+    shippedAt: order.shippedAt || null,
+    deliveredAt: order.deliveredAt || null,
+    cancelledAt: order.cancelledAt || null,
     createdAt: order.createdAt || null,
     updatedAt: order.updatedAt || null,
   };
@@ -77,6 +80,15 @@ export function createMemoryOrderStore() {
       Object.assign(order, patch, { updatedAt: new Date().toISOString() });
       return order;
     },
+    // Claims a status change only if the order is still in one of the
+    // expected states, so two cancels racing each other cannot both
+    // return the reserved stock.
+    async updateIfStatus(id, fromStatuses, patch) {
+      const order = byId.get(String(id));
+      if (!order || !fromStatuses.includes(order.status)) return null;
+      Object.assign(order, patch, { updatedAt: new Date().toISOString() });
+      return order;
+    },
   };
 }
 
@@ -111,6 +123,18 @@ export function createMongooseOrderStore(Order) {
           new: true,
           runValidators: true,
         }).lean()) || null
+      );
+    },
+    // Same claim as the memory store, as one conditional update so
+    // concurrent cancels cannot both return the reserved stock.
+    async updateIfStatus(id, fromStatuses, patch) {
+      if (!validId(id)) return null;
+      return (
+        (await Order.findOneAndUpdate(
+          { _id: id, status: { $in: fromStatuses } },
+          patch,
+          { new: true, runValidators: true }
+        ).lean()) || null
       );
     },
   };

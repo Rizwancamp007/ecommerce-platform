@@ -1,5 +1,6 @@
 import { Router, raw } from "express";
 import { asyncHandler } from "../middleware/asyncHandler.js";
+import { cancelOrder } from "../services/orders.js";
 
 // Stripe calls this endpoint directly, with no login. The signature
 // check against the untouched request body is what proves the call
@@ -76,16 +77,28 @@ async function markPaid(orderStore, session) {
     );
     return;
   }
-  await orderStore.update(String(order.id ?? order._id), {
-    paymentStatus: "paid",
-    status: order.status === "pending_payment" ? "confirmed" : order.status,
-    stripeSessionId: session.id || order.stripeSessionId || "",
-    stripePaymentIntentId:
-      typeof session.payment_intent === "string"
-        ? session.payment_intent
-        : session.payment_intent?.id || order.stripePaymentIntentId || "",
-    paidAt: new Date().toISOString(),
-  });
+  // Claimed from awaiting payment only: if the order was cancelled
+  // while the customer was paying, it stays cancelled and the payment
+  // needs a manual refund instead of quietly reviving the order.
+  const updated = await orderStore.updateIfStatus(
+    String(order.id ?? order._id),
+    ["pending_payment"],
+    {
+      paymentStatus: "paid",
+      status: "confirmed",
+      stripeSessionId: session.id || order.stripeSessionId || "",
+      stripePaymentIntentId:
+        typeof session.payment_intent === "string"
+          ? session.payment_intent
+          : session.payment_intent?.id || order.stripePaymentIntentId || "",
+      paidAt: new Date().toISOString(),
+    }
+  );
+  if (!updated) {
+    console.error(
+      `Stripe payment for order ${order.orderNumber} arrived after it left awaiting payment, check for a refund`
+    );
+  }
 }
 
 // A session that expires unpaid gives the reserved stock back and
@@ -97,11 +110,9 @@ async function releaseUnpaid(orderStore, productStore, session) {
   if (session.id && order.stripeSessionId && session.id !== order.stripeSessionId) {
     return;
   }
-  for (const item of order.items) {
-    await productStore.restoreStock(item.productId, item.quantity);
-  }
-  await orderStore.update(String(order.id ?? order._id), {
+  // Shared with the admin cancel, so the stock comes back once even
+  // if both happen for the same order.
+  await cancelOrder(orderStore, productStore, order, {
     paymentStatus: "failed",
-    status: "cancelled",
   });
 }

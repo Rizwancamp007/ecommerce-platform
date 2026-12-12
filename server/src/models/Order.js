@@ -56,6 +56,12 @@ const orderSchema = new mongoose.Schema(
     stripeSessionId: { type: String, default: "", index: true },
     stripePaymentIntentId: { type: String, default: "" },
     paidAt: { type: Date, default: null },
+    shippedAt: { type: Date, default: null },
+    deliveredAt: { type: Date, default: null },
+    cancelledAt: { type: Date, default: null },
+    // True once the reserved stock has been given back, so a repeat
+    // cancel (or a late payment expiry) never returns it twice.
+    stockRestored: { type: Boolean, default: false },
     // Set by the client so a double submit returns the same order
     // instead of creating two.
     clientRequestId: { type: String, default: "", maxlength: 80 },
