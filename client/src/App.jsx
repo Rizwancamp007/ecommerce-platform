@@ -2,13 +2,16 @@ import { useEffect, useState } from "react";
 import { api, getToken, setToken } from "./api.js";
 import { cartCount, onCartChange, readCart } from "./cart.js";
 import Account from "./components/Account.jsx";
+import Admin from "./components/Admin.jsx";
 import Cart from "./components/Cart.jsx";
 import Checkout, { OrderConfirmation } from "./components/Checkout.jsx";
+import MyOrders from "./components/Orders.jsx";
 import ProductDetail from "./components/ProductDetail.jsx";
 import Storefront from "./components/Storefront.jsx";
 
 // Hash routes keep deep links working on any static host:
-// #/ shop, #/product/<slug> detail, #/cart, #/checkout, #/order/<id>, #/account sign in.
+// #/ shop, #/product/<slug> detail, #/cart, #/checkout, #/orders,
+// #/order/<id> tracking, #/admin dashboard, #/account sign in.
 function parseRoute() {
   const hash = window.location.hash.replace(/^#/, "") || "/";
   const product = hash.match(/^\/product\/([^/]+)$/);
@@ -17,6 +20,8 @@ function parseRoute() {
   if (order) return { name: "order", id: decodeURIComponent(order[1]) };
   if (hash === "/cart") return { name: "cart" };
   if (hash === "/checkout") return { name: "checkout" };
+  if (hash === "/orders") return { name: "orders" };
+  if (hash === "/admin") return { name: "admin" };
   if (hash === "/account") return { name: "account" };
   return { name: "shop" };
 }
@@ -68,6 +73,22 @@ export default function App() {
           >
             Cart{inCart > 0 && <span className="cart-count">{inCart}</span>}
           </a>
+          {user && (
+            <a
+              href="#/orders"
+              aria-current={route.name === "orders" ? "page" : undefined}
+            >
+              Orders
+            </a>
+          )}
+          {user?.role === "admin" && (
+            <a
+              href="#/admin"
+              aria-current={route.name === "admin" ? "page" : undefined}
+            >
+              Admin
+            </a>
+          )}
           <a
             href="#/account"
             aria-current={route.name === "account" ? "page" : undefined}
@@ -90,6 +111,10 @@ export default function App() {
           <Cart />
         ) : route.name === "checkout" ? (
           <Checkout user={user} />
+        ) : route.name === "orders" ? (
+          <MyOrders user={user} />
+        ) : route.name === "admin" ? (
+          <Admin user={user} checking={checking} />
         ) : route.name === "order" ? (
           <OrderConfirmation id={route.id} />
         ) : route.name === "account" ? (

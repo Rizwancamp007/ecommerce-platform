@@ -48,7 +48,15 @@ export default function Account({ user, checking, onSignedIn, onSignOut }) {
                 : "Your cart and orders will live here as you shop."}
             </p>
             <div className="account-actions">
-              <a className="btn btn-primary btn-inline" href="#/">
+              <a className="btn btn-primary btn-inline" href="#/orders">
+                My orders
+              </a>
+              {user.role === "admin" && (
+                <a className="btn btn-ghost btn-inline" href="#/admin">
+                  Admin dashboard
+                </a>
+              )}
+              <a className="btn btn-ghost btn-inline" href="#/">
                 Continue shopping
               </a>
               <button className="btn btn-ghost" onClick={onSignOut}>

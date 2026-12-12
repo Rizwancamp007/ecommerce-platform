@@ -8,6 +8,7 @@ import {
 } from "../cart.js";
 import { formatPrice } from "../format.js";
 import { OrderSummary } from "./Cart.jsx";
+import { OrderTimeline, StatusBadge } from "./Orders.jsx";
 
 const FIELDS = [
   ["fullName", "Full name", "name", "text"],
@@ -188,12 +189,12 @@ export default function Checkout({ user }) {
   );
 }
 
-const STATUS_LABELS = {
-  pending_payment: "Awaiting payment",
-  confirmed: "Confirmed",
-  shipped: "Shipped",
-  delivered: "Delivered",
-  cancelled: "Cancelled",
+const HEADINGS = {
+  pending_payment: "Your order is saved",
+  confirmed: "Payment received, thank you",
+  shipped: "Your order is on its way",
+  delivered: "Your order was delivered",
+  cancelled: "This order was cancelled",
 };
 
 export function OrderConfirmation({ id }) {
@@ -277,11 +278,10 @@ export function OrderConfirmation({ id }) {
     <section className="section">
       <div className="state-box order-confirmation">
         <span className="eyebrow">Order {order.orderNumber}</span>
-        <h2>
-          {order.paymentStatus === "paid"
-            ? "Payment received, thank you"
-            : "Your order is saved"}
-        </h2>
+        <h2>{HEADINGS[order.status] || "Your order"}</h2>
+        <p>
+          <StatusBadge status={order.status} />
+        </p>
         {paymentReturn === "cancelled" &&
           order.paymentStatus !== "paid" && (
             <p className="notice" role="status">
@@ -297,11 +297,19 @@ export function OrderConfirmation({ id }) {
             </p>
           )}
         <p className="muted">
-          Status: {STATUS_LABELS[order.status] || order.status}.
-          {order.paymentStatus === "paid"
-            ? " Your payment is confirmed and your order is being prepared."
-            : " We saved your order and reserved your items. Complete payment to confirm it, nothing has been charged yet."}
+          {order.status === "cancelled"
+            ? order.paymentStatus === "paid"
+              ? "This order was cancelled after payment. Please contact the store about your refund."
+              : "This order was cancelled and nothing was charged. You are welcome to place a new one."
+            : order.status === "delivered"
+              ? "Thanks for shopping with Shopora."
+              : order.status === "shipped"
+                ? "Your parcel has left the store and is on its way to you."
+                : order.paymentStatus === "paid"
+                  ? "Your payment is confirmed and your order is being prepared."
+                  : "We saved your order and reserved your items. Complete payment to confirm it, nothing has been charged yet."}
         </p>
+        <OrderTimeline order={order} />
         <ul className="checkout-lines">
           {order.items.map((item) => (
             <li key={item.productId}>
@@ -345,6 +353,9 @@ export function OrderConfirmation({ id }) {
               {paying ? "Opening secure payment…" : "Pay now with Stripe"}
             </button>
           )}
+        <a className="btn btn-ghost btn-inline" href="#/orders">
+          My orders
+        </a>
         <a className="btn btn-ghost btn-inline" href="#/">
           Continue shopping
         </a>

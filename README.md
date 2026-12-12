@@ -73,6 +73,21 @@ for local webhook testing, forward events to
 `http://localhost:5000/api/payments/webhook` and put the signing
 secret it prints in `STRIPE_WEBHOOK_SECRET`.
 
+## Orders and admin
+
+Customers see their orders under **My orders**, with a tracking
+timeline (placed, payment confirmed, shipped, delivered) showing the
+date each step happened. The admin dashboard at `#/admin` shows store
+stats and every order, with search and status filters.
+
+Order status only moves forward: awaiting payment → confirmed (by the
+payment webhook) → shipped → delivered. An unpaid order cannot be
+shipped, and delivered or cancelled orders cannot change. Cancelling
+before shipment returns the reserved stock, exactly once. Dashboard
+revenue counts paid orders only, and a cancelled order never counts
+toward it; cancelling a paid order still needs its refund handled in
+Stripe.
+
 ## Tests
 
 ```bash
