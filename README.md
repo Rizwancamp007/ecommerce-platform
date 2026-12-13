@@ -52,7 +52,7 @@ The seed is safe to re-run: existing accounts and products are left untouched, e
 
 ## Environment variables
 
-Server (`server/.env`): `PORT`, `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and the `DEMO_*` variables used by the seed script.
+Server (`server/.env`): `PORT`, `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and the `DEMO_*` variables used by the seed script. `CLIENT_URL` can hold a comma-separated list of storefront origins. When the server runs behind a host proxy (Render, Railway), set `TRUST_PROXY=1` so the auth and checkout rate limits count each visitor's real IP instead of the shared proxy IP; leave it unset for direct deployments.
 
 Client (`client/.env`): `VITE_API_URL`.
 
@@ -79,6 +79,13 @@ Customers see their orders under **My orders**, with a tracking
 timeline (placed, payment confirmed, shipped, delivered) showing the
 date each step happened. The admin dashboard at `#/admin` shows store
 stats and every order, with search and status filters.
+
+The dashboard's **Products** tab manages the catalog: add and edit
+products (prices are typed in dollars and stored in exact cents), hide a
+product from the store and bring it back later, or delete it for good.
+Hidden products stay in the admin list but disappear from the storefront.
+Renaming a product keeps its existing slug, so shared product links keep
+working unless the slug is edited on purpose.
 
 Order status only moves forward: awaiting payment → confirmed (by the
 payment webhook) → shipped → delivered. An unpaid order cannot be

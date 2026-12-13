@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, getToken } from "../api.js";
 import { formatPrice } from "../format.js";
 import { STATUS_LABELS, StatusBadge, formatDate } from "./Orders.jsx";
+import AdminProducts from "./AdminProducts.jsx";
 
 const FILTERS = [
   ["", "All orders"],
@@ -35,6 +36,7 @@ export default function Admin({ user, checking }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busyId, setBusyId] = useState("");
+  const [tab, setTab] = useState("orders");
 
   const load = useCallback(async () => {
     const params = new URLSearchParams({ page: String(page), limit: "10" });
@@ -183,6 +185,31 @@ export default function Admin({ user, checking }) {
         </div>
       )}
 
+      <div className="admin-tabs" role="tablist" aria-label="Admin sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "orders"}
+          className={tab === "orders" ? "tab active" : "tab"}
+          onClick={() => setTab("orders")}
+        >
+          Orders
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "products"}
+          className={tab === "products" ? "tab active" : "tab"}
+          onClick={() => setTab("products")}
+        >
+          Products
+        </button>
+      </div>
+
+      {tab === "products" ? (
+        <AdminProducts onChanged={load} />
+      ) : (
+        <>
       <div className="toolbar admin-toolbar">
         <div className="search-box">
           <label className="visually-hidden" htmlFor="admin-search">
@@ -301,6 +328,8 @@ export default function Admin({ user, checking }) {
             Next
           </button>
         </div>
+      )}
+        </>
       )}
     </section>
   );
