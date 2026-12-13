@@ -20,10 +20,51 @@ export function createApp({
   stripeSecretKey,
   stripeWebhookSecret,
   clientUrl,
+  trustProxy,
 } = {}) {
   const app = express();
+  app.disable("x-powered-by");
 
-  app.use(cors({ origin: clientUrl || process.env.CLIENT_URL || "http://localhost:5173" }));
+  // Behind a host proxy (Render, Railway) every visitor would share the
+  // proxy IP, so the auth and checkout rate limits would lock everyone
+  // out together. TRUST_PROXY=1 trusts one proxy hop and rate limits key
+  // on the real client IP. Off by default, so a spoofed
+  // X-Forwarded-For header helps nobody on a direct deployment.
+  const trust =
+    trustProxy !== undefined
+      ? trustProxy
+      : process.env.TRUST_PROXY === "1" || process.env.TRUST_PROXY === "true"
+        ? 1
+        : Number.parseInt(process.env.TRUST_PROXY, 10) || 0;
+  if (trust) app.set("trust proxy", trust);
+
+  // Only the storefront origin may call the API from a browser.
+  // CLIENT_URL can hold a comma-separated list for preview deploys.
+  const allowedOrigins = (clientUrl || process.env.CLIENT_URL || "http://localhost:5173")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin || allowedOrigins.includes(origin)) {
+          return callback(null, true);
+        }
+        return callback(null, false);
+      },
+    })
+  );
+
+  app.use((req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader(
+      "Permissions-Policy",
+      "camera=(), microphone=(), geolocation=()"
+    );
+    next();
+  });
 
   const orders = orderStore || createMemoryOrderStore();
   const products = productStore || createMemoryProductStore();
@@ -40,11 +81,6 @@ export function createApp({
   app.use("/api/payments", paymentRoutes(orders, products, paymentService));
 
   app.use(express.json({ limit: "1mb" }));
-  app.use((req, res, next) => {
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("X-Frame-Options", "DENY");
-    next();
-  });
 
   app.get("/health", (req, res) => {
     res.json({ status: "ok" });

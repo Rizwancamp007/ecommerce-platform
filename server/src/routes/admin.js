@@ -9,7 +9,9 @@ import {
   summarizeOrders,
   transitionError,
 } from "../services/orderStatus.js";
+import { queryAdminProducts } from "../services/products.js";
 import { publicOrder } from "../store/orders.js";
+import { publicProduct } from "../store/products.js";
 
 const adminOnly = [requireAuth, requireRole("admin")];
 
@@ -129,6 +131,22 @@ export function adminRoutes(orderStore, productStore) {
         });
       }
       return res.json({ order: adminOrder(updated) });
+    })
+  );
+
+  // Every product, including hidden ones, so the dashboard can edit,
+  // deactivate, and reactivate them. The public catalog hides inactive
+  // products; this list is admin-only.
+  router.get(
+    "/products",
+    ...adminOnly,
+    asyncHandler(async (req, res) => {
+      const result = queryAdminProducts(await productStore.listAll(), req.query);
+      if (result.error) return res.status(400).json({ message: result.error });
+      return res.json({
+        products: result.items.map(publicProduct),
+        pagination: result.pagination,
+      });
     })
   );
 

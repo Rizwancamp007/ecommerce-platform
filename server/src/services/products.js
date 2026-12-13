@@ -14,6 +14,28 @@ function toCents(value) {
   return Math.round(Number(value) * 100);
 }
 
+// Prices are entered in dollars and stored in cents. Parse the decimal
+// text directly so 19.99 is always 1999 cents, never 1998 from float
+// drift, and reject amounts with more than two decimal places.
+export function parsePriceCents(value) {
+  const text = String(value ?? "").trim();
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(text);
+  if (!match) return null;
+  const cents = Number(match[1]) * 100 + Number((match[2] || "").padEnd(2, "0"));
+  return Number.isSafeInteger(cents) ? cents : null;
+}
+
+// Form and API booleans must be real booleans. The strings "true" and
+// "false" are accepted and parsed properly; anything else is rejected
+// instead of being coerced (Boolean("false") is true, which would
+// silently reactivate a hidden product).
+function parseBooleanField(value) {
+  if (typeof value === "boolean") return value;
+  if (value === "true") return true;
+  if (value === "false") return false;
+  return null;
+}
+
 function cleanTags(tags) {
   if (!Array.isArray(tags)) return null;
   const cleaned = [
@@ -27,7 +49,7 @@ function cleanTags(tags) {
 
 // Validates a create/replace body, or a partial patch when partial is set.
 // Returns { error } or { data } with prices converted to cents.
-export function validateProduct(input = {}, { partial = false } = {}) {
+export function validateProduct(input = {}, { partial = false, existingSlug = "" } = {}) {
   const data = {};
   const has = (key) => Object.prototype.hasOwnProperty.call(input, key);
 
@@ -44,6 +66,10 @@ export function validateProduct(input = {}, { partial = false } = {}) {
       return { error: "Slug can only use lowercase letters, numbers, and hyphens" };
     }
     data.slug = slug;
+  } else if (!partial && existingSlug) {
+    // Renaming a product must not silently change its slug and break
+    // shared product links. The slug only changes when one is sent.
+    data.slug = existingSlug;
   } else if (!partial) {
     data.slug = slugify(data.name);
     if (!data.slug) return { error: "Please enter a product name" };
@@ -63,22 +89,22 @@ export function validateProduct(input = {}, { partial = false } = {}) {
   }
 
   if (!partial || has("price")) {
-    const price = Number(input.price);
-    if (!Number.isFinite(price) || price <= 0 || price > 100000) {
-      return { error: "Please enter a price above 0" };
+    const priceCents = parsePriceCents(input.price);
+    if (priceCents === null || priceCents <= 0 || priceCents > 10000000) {
+      return { error: "Please enter a price above 0, with at most two decimal places" };
     }
-    data.priceCents = toCents(price);
+    data.priceCents = priceCents;
   }
 
   if (has("compareAtPrice")) {
     if (input.compareAtPrice === null || input.compareAtPrice === "") {
       data.compareAtPriceCents = null;
     } else {
-      const compareAt = Number(input.compareAtPrice);
-      if (!Number.isFinite(compareAt) || compareAt <= 0 || compareAt > 100000) {
-        return { error: "Compare-at price must be above 0" };
+      const compareAtCents = parsePriceCents(input.compareAtPrice);
+      if (compareAtCents === null || compareAtCents <= 0 || compareAtCents > 10000000) {
+        return { error: "Compare-at price must be above 0, with at most two decimal places" };
       }
-      data.compareAtPriceCents = toCents(compareAt);
+      data.compareAtPriceCents = compareAtCents;
     }
   } else if (!partial) {
     data.compareAtPriceCents = null;
@@ -99,8 +125,12 @@ export function validateProduct(input = {}, { partial = false } = {}) {
     data.stock = stock;
   }
 
-  if (!partial || has("featured")) {
-    data.featured = Boolean(input.featured);
+  if (has("featured")) {
+    const featured = parseBooleanField(input.featured);
+    if (featured === null) return { error: "Featured must be true or false" };
+    data.featured = featured;
+  } else if (!partial) {
+    data.featured = false;
   }
 
   if (!partial || has("tags")) {
@@ -118,8 +148,12 @@ export function validateProduct(input = {}, { partial = false } = {}) {
     data.imageUrl = imageUrl;
   }
 
-  if (!partial || has("isActive")) {
-    data.isActive = input.isActive === undefined ? true : Boolean(input.isActive);
+  if (has("isActive")) {
+    const isActive = parseBooleanField(input.isActive);
+    if (isActive === null) return { error: "Visible in store must be true or false" };
+    data.isActive = isActive;
+  } else if (!partial) {
+    data.isActive = true;
   }
 
   if (partial && Object.keys(data).length === 0) {
@@ -232,4 +266,47 @@ export function categorySummary(products) {
   return [...counts.entries()]
     .map(([name, count]) => ({ name, count }))
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// The admin product list includes hidden products, so a deactivated
+// product can be found and brought back. Public routes keep hiding them.
+export function queryAdminProducts(products, query = {}) {
+  const page = query.page === undefined ? 1 : Number(query.page);
+  const limit = query.limit === undefined ? 20 : Number(query.limit);
+  if (!Number.isInteger(page) || page < 1) {
+    return { error: "Page must be 1 or more" };
+  }
+  if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+    return { error: "Limit must be between 1 and 50" };
+  }
+  const status = String(query.status || "all").toLowerCase();
+  if (!["all", "active", "inactive"].includes(status)) {
+    return { error: "Status must be all, active, or inactive" };
+  }
+  const search = String(query.q || query.search || "").trim().toLowerCase();
+  const category = String(query.category || "").trim().toLowerCase();
+
+  let items = [...products];
+  if (status === "active") items = items.filter((p) => p.isActive !== false);
+  if (status === "inactive") items = items.filter((p) => p.isActive === false);
+  if (category) {
+    items = items.filter((p) => p.category.toLowerCase() === category);
+  }
+  if (search) {
+    items = items.filter((p) =>
+      [p.name, p.slug, p.description, p.category, ...(p.tags || [])]
+        .join(" ")
+        .toLowerCase()
+        .includes(search)
+    );
+  }
+  items.sort((a, b) => a.name.localeCompare(b.name));
+
+  const total = items.length;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const start = (page - 1) * limit;
+  return {
+    items: items.slice(start, start + limit),
+    pagination: { page, limit, total, totalPages, hasNext: page < totalPages, hasPrev: page > 1 },
+  };
 }

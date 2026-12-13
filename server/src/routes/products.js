@@ -69,7 +69,10 @@ export function productRoutes(productStore) {
       if (!existing) {
         return res.status(404).json({ message: "Product not found" });
       }
-      const { data, error } = validateProduct(req.body, { partial });
+      const { data, error } = validateProduct(req.body, {
+        partial,
+        existingSlug: existing.slug,
+      });
       if (error) return res.status(400).json({ message: error });
       if (data.slug && data.slug !== existing.slug) {
         const clash = await productStore.findBySlug(data.slug);
