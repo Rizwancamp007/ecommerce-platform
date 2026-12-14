@@ -62,9 +62,13 @@ Checkout saves the order first, then sends the customer to Stripe's
 hosted payment page. The order is marked paid only when Stripe calls
 `POST /api/payments/webhook` with a valid signature and the paid
 amount matches the saved total, never from the browser redirect
-alone. Subscribe the webhook endpoint to
-`checkout.session.completed` and `checkout.session.expired` (an
-expired unpaid session cancels the order and returns its stock).
+alone. Subscribe the webhook endpoint to all four events the server
+handles: `checkout.session.completed` and
+`checkout.session.async_payment_succeeded` (mark the order paid), and
+`checkout.session.expired` and
+`checkout.session.async_payment_failed` (cancel the unpaid order and
+return its stock). Async payment methods only confirm or cancel
+through those last events, so leaving them out would strand orders.
 
 Without `STRIPE_SECRET_KEY` the store still runs and orders can be
 saved, but starting payment answers that card payment is not set up
@@ -101,3 +105,37 @@ Stripe.
 cd server
 npm test
 ```
+
+## Project structure
+
+```
+client/   React storefront (Vite) — catalog, cart, checkout, orders, admin
+server/   Express API — auth, products, orders, payments, admin
+  src/routes/     HTTP routes
+  src/services/   pricing, validation, order status rules
+  src/store/      data layer (MongoDB, or in-memory without a URI)
+  tests/          node:test suites for auth, products, orders,
+                  payments, and admin
+```
+
+## Security notes
+
+- Passwords are bcrypt-hashed; JWTs guard customer and admin routes,
+  and public registration always creates a customer.
+- Order totals and stock are checked on the server from the catalog —
+  prices sent by the browser are ignored, and stock is reserved
+  line by line with rollback if a line loses a race.
+- Stripe webhooks are verified against the raw request body, and an
+  order only counts as paid when the paid amount matches the saved
+  total.
+- Auth and checkout are rate limited; CORS is locked to the origins
+  in `CLIENT_URL`; secrets come from environment variables only.
+
+## Current limits
+
+- Stripe runs in test mode until live keys are added, and refunds are
+  handled manually in Stripe (cancelling a paid order does not refund
+  it automatically).
+- No coupons, shipping carriers, or tax calculation yet; shipping is
+  a flat rate, free over $75.
+- Product photos are image URLs, not uploads.
