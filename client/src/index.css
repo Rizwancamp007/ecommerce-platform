@@ -1247,3 +1247,50 @@ form input:focus {
     grid-template-columns: 1fr;
   }
 }
+
+/* Motion and depth: cards lift and tilt slightly on hover, product
+   photos ease in, and controls respond with soft transitions. */
+.product-card {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.35s ease, border-color 0.35s ease;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.product-card:hover {
+  transform: translateY(-6px) rotateX(2deg) rotateY(-2deg);
+  box-shadow: 0 24px 44px -18px rgba(16, 66, 44, 0.35);
+}
+.product-media { overflow: hidden; }
+.product-image { transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
+.product-card:hover .product-image { transform: scale(1.07); }
+.hero-media img { transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+.hero-media:hover img { transform: scale(1.04); }
+.btn, .chip, .topnav a {
+  transition: transform 0.2s ease, background-color 0.2s ease,
+    color 0.2s ease, box-shadow 0.2s ease;
+}
+.btn:hover { transform: translateY(-1px); box-shadow: 0 10px 22px -12px rgba(16, 66, 44, 0.55); }
+.btn:active { transform: translateY(0) scale(0.98); }
+.chip:hover { transform: translateY(-1px); }
+.card, .summary-card, .account-card {
+  transition: box-shadow 0.3s ease, transform 0.3s ease;
+}
+.card:hover, .summary-card:hover {
+  box-shadow: 0 18px 36px -20px rgba(16, 66, 44, 0.3);
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.hero-copy, .hero-media { animation: rise-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.hero-media { animation-delay: 0.12s; }
+.product-grid .product-card { animation: rise-in 0.55s ease both; }
+.product-grid .product-card:nth-child(2) { animation-delay: 0.05s; }
+.product-grid .product-card:nth-child(3) { animation-delay: 0.1s; }
+.product-grid .product-card:nth-child(4) { animation-delay: 0.15s; }
+@media (prefers-reduced-motion: reduce) {
+  .product-card, .product-image, .btn, .chip, .hero-copy, .hero-media {
+    animation: none;
+    transition: none;
+  }
+}
